@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>かみしばいメーカー</title>
+<style>
+  :root {
+    --bg: #f7f3e8;
+    --panel: #ffffff;
+    --accent: #ff9f43;
+    --accent2: #54a0ff;
+    --green: #7bc96f;
+    --red: #ff6b6b;
+    --ink: #4a3f35;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDGothic", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    touch-action: manipulation;
+  }
+
+  /* ---------- top bar ---------- */
+  #topbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px;
+    background: #fff;
+    border-bottom: 3px solid #f0e6d2;
+    flex: 0 0 auto;
+  }
+  #topbar h1 { font-size: 18px; margin: 0 auto 0 0; color: #e17055; }
+  .barbtn {
+    border: none; border-radius: 12px; padding: 8px 14px;
+    font-size: 15px; font-family: inherit; font-weight: bold;
+    color: #fff; cursor: pointer;
+  }
+  #btnOpen { background: var(--accent2); }
+  #btnSave { background: var(--green); }
+  #btnPlay { background: var(--accent); font-size: 16px; }
+
+  /* ---------- main area ---------- */
+  #main { flex: 1 1 auto; display: flex; min-height: 0; }
+
+  /* toolbar */
+  #tools {
+    flex: 0 0 76px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 6px; padding: 8px 4px; overflow-y: auto;
+  }
+  .tool {
+    width: 66px; height: 58px;
+    border: 3px solid #e8dcc8; border-radius: 14px;
+    background: #fff; font-family: inherit;
+    font-size: 11px; font-weight: bold; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; padding: 2px;
+  }
+  .tool .ic { font-size: 22px; line-height: 1; }
+  .tool.active { border-color: var(--accent); background: #fff3e0; }
+
+  /* editor column */
+  #editor {
+    flex: 1 1 auto; display: flex; flex-direction: column;
+    min-width: 0; padding: 8px; gap: 6px;
+  }
+  #canvasWrap {
+    position: relative;
+    flex: 1 1 auto; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stage {
+    background: #fff;
+    border: 3px solid #e8dcc8; border-radius: 10px;
+    max-width: 100%; max-height: 100%;
+    touch-action: none;
+    display: block;
+  }
+  #penopts {
+    display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
+    padding: 2px 4px; flex-wrap: wrap;
+  }
+  .swatch {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 3px solid #fff; outline: 2px solid #ddd; cursor: pointer;
+  }
+  .swatch.sel { outline: 4px solid var(--accent); }
+  .psize {
+    width: 44px; height: 34px; border-radius: 10px; border: 2px solid #ddd;
+    background: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .psize.sel { border-color: var(--accent); background: #fff3e0; }
+  .psize i { background: var(--ink); border-radius: 50%; display: block; }
+  #scriptRow {
+    flex: 0 0 84px;
+    display: flex; gap: 6px;
+  }
+  #script {
+    flex: 1 1 auto; height: 100%;
+    border: 3px solid #e8dcc8; border-radius: 10px;
+    font-family: inherit; font-size: 17px; padding: 8px 10px;
+    resize: none; background: #fffef7;
+  }
+  #btnMic {
+    flex: 0 0 96px;
+    border: 3px solid #e8dcc8; border-radius: 12px;
+    background: #fff; font-family: inherit;
+    font-size: 12px; font-weight: bold; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  #btnMic .ic { font-size: 26px; line-height: 1.2; }
+  #btnMic.listening {
+    background: #ffe3e3; border-color: var(--red);
+    animation: micpulse 1.2s infinite;
+  }
+  @keyframes micpulse {
+    50% { box-shadow: 0 0 0 8px rgba(255,107,107,.25); }
+  }
+
+  /* slide strip */
+  #strip {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; background: #fff;
+    border-top: 3px solid #f0e6d2;
+    overflow-x: auto;
+  }
+  .thumb {
+    position: relative;
+    flex: 0 0 auto;
+    width: 96px; height: 60px;
+    border: 3px solid #ddd; border-radius: 8px;
+    background: #fff; cursor: pointer; overflow: hidden;
+  }
+  .thumb.cur { border-color: var(--accent); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .thumb .num {
+    position: absolute; left: 2px; top: 2px;
+    background: rgba(0,0,0,.55); color: #fff; font-size: 11px;
+    border-radius: 6px; padding: 0 5px;
+  }
+  #addSlide {
+    flex: 0 0 auto;
+    width: 60px; height: 60px; border-radius: 12px;
+    border: 3px dashed #bbb; background: #fff;
+    font-size: 26px; color: #888; cursor: pointer;
+  }
+  .stripbtn {
+    flex: 0 0 auto; border: none; border-radius: 10px;
+    width: 44px; height: 44px; font-size: 18px; cursor: pointer;
+    background: #f0e6d2; color: var(--ink);
+  }
+  #delSlide { background: #ffe3e3; }
+
+  /* ---------- modal ---------- */
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal.show { display: flex; }
+  .sheet {
+    background: #fff; border-radius: 18px; padding: 16px;
+    max-width: 90vw; max-height: 80vh; overflow-y: auto;
+  }
+  .sheet h2 { margin: 0 0 10px; font-size: 17px; }
+  #stampGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .stampBtn {
+    font-size: 30px; padding: 6px; border: none; background: #f7f3e8;
+    border-radius: 10px; cursor: pointer;
+  }
+  .sheet .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+  .sheet input[type=text] {
+    width: 100%; font-size: 20px; font-family: inherit;
+    padding: 10px; border: 3px solid #e8dcc8; border-radius: 10px;
+  }
+  .okbtn { background: var(--green); }
+  .cancelbtn { background: #b2bec3; }
+
+  /* ---------- presentation ---------- */
+  #present {
+    position: fixed; inset: 0; z-index: 100;
+    background: #2d3436;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  #present.show { display: flex; }
+  #presentInner {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0;
+  }
+  #presentCanvas {
+    background: #fff; display: block;
+    border-radius: 12px 12px 0 0;
+  }
+  #presentScript {
+    background: #fffef7; color: var(--ink);
+    width: 100%;
+    border-radius: 0 0 12px 12px;
+    padding: 14px 20px; font-size: 22px; line-height: 1.5;
+    min-height: 70px;
+    white-space: pre-wrap;
+  }
+  #presentBar {
+    position: fixed; top: 10px; right: 10px; display: flex; gap: 10px;
+    z-index: 120;
+  }
+  #presentBar button {
+    border: none; border-radius: 12px; padding: 10px 16px;
+    font-size: 16px; font-family: inherit; font-weight: bold; cursor: pointer;
+  }
+  #presentPage {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    color: #fff; font-size: 15px; opacity: .8;
+  }
+  .navzone { position: fixed; top: 90px; bottom: 0; width: 25%; z-index: 101; }
+  #navL { left: 0; } #navR { right: 0; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>🎨 かみしばいメーカー</h1>
+  <button class="barbtn" id="btnOpen">📂 ひらく</button>
+  <button class="barbtn" id="btnSave">💾 ほぞん</button>
+  <button class="barbtn" id="btnPlay">▶ はっぴょう</button>
+</div>
+
+<div id="main">
+  <div id="tools">
+    <button class="tool active" data-tool="pen"><span class="ic">✏️</span>かく</button>
+    <button class="tool" data-tool="eraser"><span class="ic">🧽</span>けしゴム</button>
+    <button class="tool" data-tool="move"><span class="ic">👆</span>うごかす</button>
+    <button class="tool" id="tStamp"><span class="ic">🐞</span>スタンプ</button>
+    <button class="tool" id="tPhoto"><span class="ic">📷</span>しゃしん</button>
+    <button class="tool" id="tText"><span class="ic">🔤</span>もじ</button>
+    <button class="tool" id="tUndo"><span class="ic">↩️</span>もどす</button>
+  </div>
+
+  <div id="editor">
+    <div id="penopts"></div>
+    <div id="canvasWrap"><canvas id="stage" width="1024" height="600"></canvas></div>
+    <div id="scriptRow">
+      <textarea id="script" placeholder="ここに よみあげる ことばを かこう"></textarea>
+      <button id="btnMic"><span class="ic">🎤</span>こえで かく</button>
+    </div>
+  </div>
+</div>
+
+<div id="strip">
+  <button class="stripbtn" id="mvL" title="まえへ">⬅️</button>
+  <button class="stripbtn" id="mvR" title="うしろへ">➡️</button>
+  <button class="stripbtn" id="delSlide" title="このページをけす">🗑️</button>
+  <div id="thumbs" style="display:flex;gap:8px;"></div>
+  <button id="addSlide">＋</button>
+</div>
+
+<input type="file" id="photoInput" accept="image/*" style="display:none">
+<input type="file" id="openInput" accept=".json,application/json" style="display:none">
+
+<div class="modal" id="stampModal">
+  <div class="sheet">
+    <h2>スタンプを えらぼう</h2>
+    <div id="stampGrid"></div>
+    <div class="row"><button class="barbtn cancelbtn" id="stampCancel">やめる</button></div>
+  </div>
+</div>
+
+<div class="modal" id="textModal">
+  <div class="sheet" style="width:420px">
+    <h2 id="textModalTitle">もじを かこう</h2>
+    <input type="text" id="textInput" placeholder="れい: わかったこと">
+    <div class="row">
+      <button class="barbtn cancelbtn" id="textCancel">やめる</button>
+      <button class="barbtn okbtn" id="textOk">できた!</button>
+    </div>
+  </div>
+</div>
+
+<div id="present">
+  <div class="navzone" id="navL"></div>
+  <div class="navzone" id="navR"></div>
+  <div id="presentInner">
+    <canvas id="presentCanvas" width="1024" height="600"></canvas>
+    <div id="presentScript"></div>
+  </div>
+  <div id="presentBar">
+    <button id="presentExit" style="background:#ff6b6b;color:#fff">✕ おわる</button>
+  </div>
+  <div id="presentPage"></div>
+</div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+const W = 1024, H = 600;
+const STORAGE_KEY = "kamishibai_v1";
+
+function blankSlide() {
+  return { ink: null, objects: [], script: "" };
+}
+let doc = { title: "わたしの かみしばい", slides: [blankSlide()] };
+let cur = 0;
+
+/* per-slide working state */
+const inkCanvas = document.createElement("canvas");
+inkCanvas.width = W; inkCanvas.height = H;
+const inkCtx = inkCanvas.getContext("2d");
+
+const stage = document.getElementById("stage");
+const ctx = stage.getContext("2d");
+
+let tool = "pen";
+let penColor = "#4a3f35";
+let penSize = 8;
+let selected = -1;          // index into current slide objects
+let undoStack = [];         // snapshots for current slide
+
+/* ================= helpers ================= */
+function slide() { return doc.slides[cur]; }
+
+function snapshot() {
+  return { ink: inkCanvas.toDataURL("image/png"), objects: JSON.parse(JSON.stringify(slide().objects)) };
+}
+function pushUndo() {
+  undoStack.push(snapshot());
+  if (undoStack.length > 20) undoStack.shift();
+}
+function undo() {
+  const s = undoStack.pop();
+  if (!s) return;
+  slide().objects = s.objects;
+  selected = -1;
+  loadInk(s.ink, () => { commitInk(); redraw(); refreshThumb(); autosave(); });
+}
+function loadInk(dataURL, done) {
+  inkCtx.clearRect(0, 0, W, H);
+  if (!dataURL) { done && done(); return; }
+  const img = new Image();
+  img.onload = () => { inkCtx.drawImage(img, 0, 0); done && done(); };
+  img.src = dataURL;
+}
+function commitInk() { slide().ink = inkCanvas.toDataURL("image/png"); }
+
+/* ================= rendering ================= */
+function drawSlideTo(c2d, s, inkSource, withSelection) {
+  c2d.clearRect(0, 0, W, H);
+  c2d.fillStyle = "#ffffff";
+  c2d.fillRect(0, 0, W, H);
+  if (inkSource) c2d.drawImage(inkSource, 0, 0);
+  s.objects.forEach((o, i) => {
+    drawObject(c2d, o);
+    if (withSelection && i === selected) drawSelection(c2d, o);
+  });
+}
+function drawObject(c2d, o) {
+  if (o.type === "stamp") {
+    c2d.font = o.size + "px sans-serif";
+    c2d.textAlign = "center"; c2d.textBaseline = "middle";
+    c2d.fillText(o.char, o.x, o.y);
+  } else if (o.type === "text") {
+    c2d.font = "bold " + o.size + 'px "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+    c2d.textAlign = "center"; c2d.textBaseline = "middle";
+    c2d.fillStyle = o.color;
+    c2d.fillText(o.text, o.x, o.y);
+  } else if (o.type === "photo") {
+    const img = photoCache(o);
+    if (img && img.complete) c2d.drawImage(img, o.x - o.w / 2, o.y - o.h / 2, o.w, o.h);
+  }
+}
+function objBounds(o) {
+  if (o.type === "stamp") return { w: o.size, h: o.size };
+  if (o.type === "photo") return { w: o.w, h: o.h };
+  // text
+  ctx.font = "bold " + o.size + 'px "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+  return { w: ctx.measureText(o.text).width, h: o.size };
+}
+function drawSelection(c2d, o) {
+  const b = objBounds(o);
+  const x0 = o.x - b.w / 2 - 10, y0 = o.y - b.h / 2 - 10, w = b.w + 20, h = b.h + 20;
+  c2d.save();
+  c2d.strokeStyle = "#54a0ff"; c2d.lineWidth = 3; c2d.setLineDash([8, 6]);
+  c2d.strokeRect(x0, y0, w, h);
+  c2d.setLineDash([]);
+  // delete button (top-right)
+  c2d.fillStyle = "#ff6b6b";
+  c2d.beginPath(); c2d.arc(x0 + w, y0, 20, 0, Math.PI * 2); c2d.fill();
+  c2d.fillStyle = "#fff"; c2d.font = "bold 22px sans-serif";
+  c2d.textAlign = "center"; c2d.textBaseline = "middle";
+  c2d.fillText("✕", x0 + w, y0 + 1);
+  // resize handle (bottom-right)
+  c2d.fillStyle = "#54a0ff";
+  c2d.beginPath(); c2d.arc(x0 + w, y0 + h, 20, 0, Math.PI * 2); c2d.fill();
+  c2d.fillStyle = "#fff";
+  c2d.fillText("⤡", x0 + w, y0 + h + 1);
+  c2d.restore();
+}
+const _photoImgs = new Map();
+function photoCache(o) {
+  if (!_photoImgs.has(o.src)) {
+    const img = new Image();
+    img.onload = () => { redraw(); refreshThumb(); };
+    img.src = o.src;
+    _photoImgs.set(o.src, img);
+  }
+  return _photoImgs.get(o.src);
+}
+function redraw() { drawSlideTo(ctx, slide(), inkCanvas, true); }
+
+/* ================= pointer input ================= */
+function canvasPos(ev) {
+  const r = stage.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * H / r.height };
+}
+let drawing = false;
+let dragMode = null; // "move" | "resize"
+let dragOff = { x: 0, y: 0 };
+let strokeStarted = false;
+
+stage.addEventListener("pointerdown", ev => {
+  ev.preventDefault();
+  stage.setPointerCapture(ev.pointerId);
+  const p = canvasPos(ev);
+
+  if (tool === "move") {
+    if (selected >= 0) {
+      const o = slide().objects[selected];
+      const b = objBounds(o);
+      const x0 = o.x - b.w / 2 - 10, y0 = o.y - b.h / 2 - 10, w = b.w + 20, h = b.h + 20;
+      if (Math.hypot(p.x - (x0 + w), p.y - y0) < 28) {          // delete
+        pushUndo();
+        slide().objects.splice(selected, 1);
+        selected = -1;
+        redraw(); refreshThumb(); autosave();
+        return;
+      }
+      if (Math.hypot(p.x - (x0 + w), p.y - (y0 + h)) < 28) {    // resize
+        pushUndo();
+        dragMode = "resize";
+        return;
+      }
+    }
+    const hit = hitTest(p);
+    if (hit >= 0) {
+      selected = hit;
+      pushUndo();
+      dragMode = "move";
+      const o = slide().objects[hit];
+      dragOff.x = p.x - o.x; dragOff.y = p.y - o.y;
+    } else {
+      selected = -1;
+    }
+    redraw();
+    return;
+  }
+
+  // pen / eraser
+  drawing = true;
+  strokeStarted = false;
+  inkCtx.lineCap = "round"; inkCtx.lineJoin = "round";
+  if (tool === "eraser") {
+    inkCtx.globalCompositeOperation = "destination-out";
+    inkCtx.lineWidth = 36;
+  } else {
+    inkCtx.globalCompositeOperation = "source-over";
+    inkCtx.strokeStyle = penColor;
+    inkCtx.lineWidth = penSize;
+  }
+  inkCtx.beginPath();
+  inkCtx.moveTo(p.x, p.y);
+  inkCtx.lineTo(p.x + 0.01, p.y + 0.01);
+  if (!strokeStarted) { pushUndoBeforeStroke(); strokeStarted = true; }
+  inkCtx.stroke();
+  redraw();
+});
+function pushUndoBeforeStroke() {
+  // snapshot taken from state BEFORE this stroke: rebuild from slide().ink
+  undoStack.push({ ink: slide().ink, objects: JSON.parse(JSON.stringify(slide().objects)) });
+  if (undoStack.length > 20) undoStack.shift();
+}
+stage.addEventListener("pointermove", ev => {
+  const p = canvasPos(ev);
+  if (drawing) {
+    inkCtx.lineTo(p.x, p.y);
+    inkCtx.stroke();
+    redraw();
+    return;
+  }
+  if (dragMode && selected >= 0) {
+    const o = slide().objects[selected];
+    if (dragMode === "move") {
+      o.x = p.x - dragOff.x; o.y = p.y - dragOff.y;
+    } else if (dragMode === "resize") {
+      const d = Math.max(Math.hypot(p.x - o.x, p.y - o.y), 20);
+      if (o.type === "photo") {
+        const ratio = o.h / o.w;
+        o.w = d * 1.6; o.h = o.w * ratio;
+      } else {
+        o.size = Math.min(Math.max(d * 1.1, 24), 500);
+      }
+    }
+    redraw();
+  }
+});
+function endPointer() {
+  if (drawing) {
+    drawing = false;
+    inkCtx.globalCompositeOperation = "source-over";
+    commitInk(); refreshThumb(); autosave();
+  }
+  if (dragMode) {
+    dragMode = null;
+    refreshThumb(); autosave();
+  }
+}
+stage.addEventListener("pointerup", endPointer);
+stage.addEventListener("pointercancel", endPointer);
+
+function hitTest(p) {
+  const objs = slide().objects;
+  for (let i = objs.length - 1; i >= 0; i--) {
+    const b = objBounds(objs[i]);
+    if (Math.abs(p.x - objs[i].x) <= b.w / 2 + 12 && Math.abs(p.y - objs[i].y) <= b.h / 2 + 12) return i;
+  }
+  return -1;
+}
+
+/* ================= tools ================= */
+document.querySelectorAll(".tool[data-tool]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    tool = btn.dataset.tool;
+    document.querySelectorAll(".tool[data-tool]").forEach(b => b.classList.toggle("active", b === btn));
+    if (tool !== "move") { selected = -1; redraw(); }
+    renderPenOpts();
+  });
+});
+document.getElementById("tUndo").addEventListener("click", undo);
+
+/* pen options */
+const COLORS = ["#4a3f35", "#e74c3c", "#e67e22", "#f1c40f", "#27ae60", "#2980b9", "#8e44ad", "#e84393", "#95a5a6", "#ffffff"];
+const SIZES = [4, 8, 16, 28];
+function renderPenOpts() {
+  const el = document.getElementById("penopts");
+  el.innerHTML = "";
+  if (tool !== "pen") return;
+  COLORS.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "swatch" + (c === penColor ? " sel" : "");
+    b.style.background = c;
+    if (c === "#ffffff") b.style.outline = "2px solid #bbb";
+    b.addEventListener("click", () => { penColor = c; renderPenOpts(); });
+    el.appendChild(b);
+  });
+  SIZES.forEach(s => {
+    const b = document.createElement("button");
+    b.className = "psize" + (s === penSize ? " sel" : "");
+    const dot = document.createElement("i");
+    dot.style.width = dot.style.height = Math.min(s, 24) + "px";
+    b.appendChild(dot);
+    b.addEventListener("click", () => { penSize = s; renderPenOpts(); });
+    el.appendChild(b);
+  });
+}
+renderPenOpts();
+
+/* ================= stamps ================= */
+const STAMPS = [
+  "🪲","🐞","🦋","🐛","🐝","🦗","🕷️","🐜",
+  "🦟","🪰","🐌","🪱","🕸️","🦂","🐸","🐢",
+  "🐶","🐱","🐰","🐹","🐟","🐦","🦎","🐍",
+  "🌻","🌷","🌱","🌳","🍀","🍎","🍉","🌰",
+  "☀️","🌙","⭐","☁️","🌈","⚡","❄️","💧",
+  "😊","😲","💕","❗","❓","💬","🏫","🏠",
+  "⚪","🔴","🔵","🟡","🟢","🟣","⬜","🟥"
+];
+/* オリジナルの虫イラスト(絵文字にない虫) */
+const SVG_STAMPS = [
+  { name: "カブトムシ", svg:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' +
+    '<g stroke="#3d2a1e" stroke-width="6" stroke-linecap="round">' +
+    '<line x1="62" y1="95" x2="28" y2="75"/><line x1="58" y1="125" x2="22" y2="122"/><line x1="64" y1="152" x2="32" y2="178"/>' +
+    '<line x1="138" y1="95" x2="172" y2="75"/><line x1="142" y1="125" x2="178" y2="122"/><line x1="136" y1="152" x2="168" y2="178"/></g>' +
+    '<ellipse cx="100" cy="128" rx="46" ry="56" fill="#5d4030"/>' +
+    '<ellipse cx="100" cy="62" rx="24" ry="20" fill="#7a5a3a"/>' +
+    '<line x1="100" y1="80" x2="100" y2="178" stroke="#3d2a1e" stroke-width="4"/>' +
+    '<g stroke="#7a5a3a" stroke-width="8" stroke-linecap="round" fill="none">' +
+    '<path d="M100 52 L100 18"/><path d="M100 24 L86 8"/><path d="M100 24 L114 8"/></g></svg>' },
+  { name: "クワガタ", svg:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' +
+    '<g stroke="#1f1f1f" stroke-width="6" stroke-linecap="round">' +
+    '<line x1="62" y1="100" x2="28" y2="80"/><line x1="58" y1="130" x2="22" y2="127"/><line x1="64" y1="156" x2="32" y2="180"/>' +
+    '<line x1="138" y1="100" x2="172" y2="80"/><line x1="142" y1="130" x2="178" y2="127"/><line x1="136" y1="156" x2="168" y2="180"/></g>' +
+    '<ellipse cx="100" cy="130" rx="44" ry="54" fill="#2d2d2d"/>' +
+    '<ellipse cx="100" cy="68" rx="26" ry="20" fill="#1f1f1f"/>' +
+    '<line x1="100" y1="86" x2="100" y2="178" stroke="#111111" stroke-width="4"/>' +
+    '<g stroke="#1f1f1f" stroke-width="9" stroke-linecap="round" fill="none">' +
+    '<path d="M84 54 C74 38 74 22 88 10"/><path d="M116 54 C126 38 126 22 112 10"/>' +
+    '<path d="M82 34 L92 30"/><path d="M118 34 L108 30"/></g></svg>' },
+  { name: "トンボ", svg:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' +
+    '<g fill="#cfe8ff" stroke="#8fb8d8" stroke-width="3">' +
+    '<ellipse cx="52" cy="78" rx="45" ry="14" transform="rotate(-12 52 78)"/>' +
+    '<ellipse cx="148" cy="78" rx="45" ry="14" transform="rotate(12 148 78)"/>' +
+    '<ellipse cx="55" cy="106" rx="40" ry="12" transform="rotate(8 55 106)"/>' +
+    '<ellipse cx="145" cy="106" rx="40" ry="12" transform="rotate(-8 145 106)"/></g>' +
+    '<rect x="92" y="46" width="16" height="130" rx="8" fill="#d9534f"/>' +
+    '<g stroke="#a33333" stroke-width="3">' +
+    '<line x1="92" y1="120" x2="108" y2="120"/><line x1="92" y1="135" x2="108" y2="135"/><line x1="92" y1="150" x2="108" y2="150"/></g>' +
+    '<circle cx="91" cy="34" r="12" fill="#3aa66b"/><circle cx="109" cy="34" r="12" fill="#3aa66b"/></svg>' },
+  { name: "ダンゴムシ", svg:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' +
+    '<g stroke="#555555" stroke-width="4" stroke-linecap="round">' +
+    '<line x1="58" y1="78" x2="42" y2="68"/><line x1="53" y1="100" x2="36" y2="94"/><line x1="52" y1="122" x2="35" y2="120"/>' +
+    '<line x1="55" y1="144" x2="39" y2="148"/><line x1="64" y1="163" x2="50" y2="172"/>' +
+    '<line x1="142" y1="78" x2="158" y2="68"/><line x1="147" y1="100" x2="164" y2="94"/><line x1="148" y1="122" x2="165" y2="120"/>' +
+    '<line x1="145" y1="144" x2="161" y2="148"/><line x1="136" y1="163" x2="150" y2="172"/>' +
+    '<path d="M82 44 L68 28"/><path d="M118 44 L132 28"/></g>' +
+    '<ellipse cx="100" cy="52" rx="26" ry="16" fill="#6b7079"/>' +
+    '<circle cx="90" cy="48" r="3.5" fill="#2d2d2d"/><circle cx="110" cy="48" r="3.5" fill="#2d2d2d"/>' +
+    '<ellipse cx="100" cy="112" rx="48" ry="60" fill="#8a8f98"/>' +
+    '<g fill="none" stroke="#6b7079" stroke-width="4">' +
+    '<path d="M56 92 Q100 80 144 92"/><path d="M52 114 Q100 102 148 114"/>' +
+    '<path d="M56 136 Q100 126 144 136"/><path d="M66 158 Q100 150 134 158"/></g></svg>' },
+];
+function svgURL(svg) { return "data:image/svg+xml;utf8," + encodeURIComponent(svg); }
+const stampModal = document.getElementById("stampModal");
+const grid = document.getElementById("stampGrid");
+SVG_STAMPS.forEach(s => {
+  const b = document.createElement("button");
+  b.className = "stampBtn";
+  b.title = s.name;
+  const img = document.createElement("img");
+  img.src = svgURL(s.svg);
+  img.style.width = "34px"; img.style.height = "34px"; img.style.display = "block";
+  b.appendChild(img);
+  b.addEventListener("click", () => {
+    pushUndo();
+    slide().objects.push({ type: "photo", src: svgURL(s.svg), x: W / 2, y: H / 2, w: 160, h: 160 });
+    selected = slide().objects.length - 1;
+    setTool("move");
+    stampModal.classList.remove("show");
+    redraw(); refreshThumb(); autosave();
+  });
+  grid.appendChild(b);
+});
+STAMPS.forEach(s => {
+  const b = document.createElement("button");
+  b.className = "stampBtn"; b.textContent = s;
+  b.addEventListener("click", () => {
+    pushUndo();
+    slide().objects.push({ type: "stamp", char: s, x: W / 2, y: H / 2, size: 130 });
+    selected = slide().objects.length - 1;
+    setTool("move");
+    stampModal.classList.remove("show");
+    redraw(); refreshThumb(); autosave();
+  });
+  grid.appendChild(b);
+});
+document.getElementById("tStamp").addEventListener("click", () => stampModal.classList.add("show"));
+document.getElementById("stampCancel").addEventListener("click", () => stampModal.classList.remove("show"));
+
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll(".tool[data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+  renderPenOpts();
+}
+
+/* ================= text ================= */
+const textModal = document.getElementById("textModal");
+const textInput = document.getElementById("textInput");
+document.getElementById("tText").addEventListener("click", () => {
+  textInput.value = "";
+  textModal.classList.add("show");
+  setTimeout(() => textInput.focus(), 50);
+});
+document.getElementById("textCancel").addEventListener("click", () => textModal.classList.remove("show"));
+document.getElementById("textOk").addEventListener("click", () => {
+  const t = textInput.value.trim();
+  textModal.classList.remove("show");
+  if (!t) return;
+  pushUndo();
+  slide().objects.push({ type: "text", text: t, x: W / 2, y: 90, size: 56, color: penColor === "#ffffff" ? "#4a3f35" : penColor });
+  selected = slide().objects.length - 1;
+  setTool("move");
+  redraw(); refreshThumb(); autosave();
+});
+
+/* ================= photos ================= */
+const photoInput = document.getElementById("photoInput");
+document.getElementById("tPhoto").addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", () => {
+  const f = photoInput.files[0];
+  photoInput.value = "";
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      // downscale to keep storage small
+      const maxDim = 800;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const cw = Math.round(img.width * scale), ch = Math.round(img.height * scale);
+      const c = document.createElement("canvas");
+      c.width = cw; c.height = ch;
+      c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+      const src = c.toDataURL("image/jpeg", 0.8);
+      const dispScale = Math.min(1, 450 / Math.max(cw, ch));
+      pushUndo();
+      slide().objects.push({ type: "photo", src, x: W / 2, y: H / 2, w: cw * dispScale, h: ch * dispScale });
+      selected = slide().objects.length - 1;
+      setTool("move");
+      redraw(); refreshThumb(); autosave();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(f);
+});
+
+/* ================= script ================= */
+const scriptEl = document.getElementById("script");
+scriptEl.addEventListener("input", () => { slide().script = scriptEl.value; autosave(); });
+
+/* ================= voice input ================= */
+const btnMic = document.getElementById("btnMic");
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, micBase = "";
+function micStopUI() {
+  listening = false;
+  btnMic.classList.remove("listening");
+  btnMic.innerHTML = '<span class="ic">🎤</span>こえで かく';
+}
+function stopListening() {
+  if (listening && rec) { try { rec.stop(); } catch (e) {} }
+}
+btnMic.addEventListener("click", () => {
+  if (!SR) { alert("この ブラウザでは 音声入力が つかえないよ。\nSafariか Chromeで ひらいてね。"); return; }
+  if (listening) { stopListening(); return; }
+  rec = new SR();
+  rec.lang = "ja-JP";
+  rec.continuous = true;
+  rec.interimResults = true;
+  micBase = scriptEl.value ? scriptEl.value.replace(/\s+$/, "") + "\n" : "";
+  rec.onresult = ev => {
+    let finals = "", interim = "";
+    for (let i = 0; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) finals += t;
+      else interim += t;
+    }
+    scriptEl.value = micBase + finals + interim;
+    slide().script = micBase + finals;
+    autosave();
+  };
+  rec.onerror = e => {
+    micStopUI();
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      alert("マイクが つかえないよ。マイクの きょかを かくにんしてね。");
+    }
+  };
+  rec.onend = () => {
+    slide().script = scriptEl.value;
+    autosave();
+    micStopUI();
+  };
+  try { rec.start(); } catch (e) { micStopUI(); return; }
+  listening = true;
+  btnMic.classList.add("listening");
+  btnMic.innerHTML = '<span class="ic">⏹</span>とめる';
+});
+
+/* ================= slides / thumbnails ================= */
+const thumbsEl = document.getElementById("thumbs");
+const thumbCanvas = document.createElement("canvas");
+thumbCanvas.width = W; thumbCanvas.height = H;
+
+function renderThumbs() {
+  thumbsEl.innerHTML = "";
+  doc.slides.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "thumb" + (i === cur ? " cur" : "");
+    const num = document.createElement("span");
+    num.className = "num"; num.textContent = i + 1;
+    const img = document.createElement("img");
+    img.dataset.idx = i;
+    d.appendChild(img); d.appendChild(num);
+    d.addEventListener("click", () => selectSlide(i));
+    thumbsEl.appendChild(d);
+    renderThumbImage(s, img);
+  });
+}
+function renderThumbImage(s, imgEl) {
+  const tctx = thumbCanvas.getContext("2d");
+  if (s === slide()) {
+    drawSlideTo(tctx, s, inkCanvas, false);
+    imgEl.src = thumbCanvas.toDataURL("image/jpeg", 0.5);
+  } else if (s.ink) {
+    const ink = new Image();
+    ink.onload = () => {
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const cc = c.getContext("2d");
+      cc.fillStyle = "#fff"; cc.fillRect(0, 0, W, H);
+      cc.drawImage(ink, 0, 0);
+      s.objects.forEach(o => drawObject(cc, o));
+      imgEl.src = c.toDataURL("image/jpeg", 0.5);
+    };
+    ink.src = s.ink;
+  } else {
+    drawSlideTo(tctx, s, null, false);
+    imgEl.src = thumbCanvas.toDataURL("image/jpeg", 0.5);
+  }
+}
+function refreshThumb() {
+  const img = thumbsEl.querySelector('img[data-idx="' + cur + '"]');
+  if (img) renderThumbImage(slide(), img);
+}
+function selectSlide(i) {
+  if (i === cur) return;
+  stopListening();
+  commitInk();
+  cur = i;
+  selected = -1;
+  undoStack = [];
+  scriptEl.value = slide().script;
+  loadInk(slide().ink, () => { redraw(); });
+  renderThumbs();
+}
+document.getElementById("addSlide").addEventListener("click", () => {
+  stopListening();
+  commitInk();
+  doc.slides.splice(cur + 1, 0, blankSlide());
+  cur = cur + 1;
+  selected = -1; undoStack = [];
+  scriptEl.value = "";
+  loadInk(null, () => redraw());
+  renderThumbs(); autosave();
+});
+document.getElementById("delSlide").addEventListener("click", () => {
+  stopListening();
+  if (doc.slides.length <= 1) { alert("さいごの 1まいは けせないよ"); return; }
+  if (!confirm((cur + 1) + "ページめを けしても いい?")) return;
+  doc.slides.splice(cur, 1);
+  cur = Math.min(cur, doc.slides.length - 1);
+  selected = -1; undoStack = [];
+  scriptEl.value = slide().script;
+  loadInk(slide().ink, () => redraw());
+  renderThumbs(); autosave();
+});
+document.getElementById("mvL").addEventListener("click", () => moveSlide(-1));
+document.getElementById("mvR").addEventListener("click", () => moveSlide(1));
+function moveSlide(dir) {
+  const j = cur + dir;
+  if (j < 0 || j >= doc.slides.length) return;
+  const t = doc.slides[cur];
+  doc.slides[cur] = doc.slides[j];
+  doc.slides[j] = t;
+  cur = j;
+  renderThumbs(); autosave();
+}
+
+/* ================= save / open ================= */
+let autosaveTimer = null;
+function autosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    commitInk();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+    } catch (e) { /* quota — file save still works */ }
+  }, 600);
+}
+document.getElementById("btnSave").addEventListener("click", () => {
+  commitInk();
+  const blob = new Blob([JSON.stringify(doc)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "かみしばい.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+const openInput = document.getElementById("openInput");
+document.getElementById("btnOpen").addEventListener("click", () => openInput.click());
+openInput.addEventListener("change", () => {
+  stopListening();
+  const f = openInput.files[0];
+  openInput.value = "";
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(reader.result);
+      if (!d.slides || !d.slides.length) throw 0;
+      doc = d; cur = 0; selected = -1; undoStack = [];
+      scriptEl.value = slide().script;
+      loadInk(slide().ink, () => redraw());
+      renderThumbs(); autosave();
+    } catch (e) { alert("この ファイルは ひらけなかったよ"); }
+  };
+  reader.readAsText(f);
+});
+
+/* ================= presentation ================= */
+const present = document.getElementById("present");
+const pCanvas = document.getElementById("presentCanvas");
+const pCtx = pCanvas.getContext("2d");
+const pScript = document.getElementById("presentScript");
+const pPage = document.getElementById("presentPage");
+let pIdx = 0;
+
+function fitPresent() {
+  const availW = window.innerWidth * 0.92;
+  const availH = window.innerHeight * 0.9;
+  // picture + script column; script ~ 130px
+  let w = availW, h = w * H / W;
+  if (h + 140 > availH) { h = availH - 140; w = h * W / H; }
+  pCanvas.style.width = w + "px";
+  pCanvas.style.height = h + "px";
+  document.getElementById("presentInner").style.width = w + "px";
+}
+function showPresent(i) {
+  pIdx = Math.max(0, Math.min(i, doc.slides.length - 1));
+  const s = doc.slides[pIdx];
+  const draw = ink => {
+    pCtx.clearRect(0, 0, W, H);
+    pCtx.fillStyle = "#fff"; pCtx.fillRect(0, 0, W, H);
+    if (ink) pCtx.drawImage(ink, 0, 0);
+    s.objects.forEach(o => drawObject(pCtx, o));
+  };
+  if (s === slide()) draw(inkCanvas);
+  else if (s.ink) { const img = new Image(); img.onload = () => draw(img); img.src = s.ink; }
+  else draw(null);
+  pScript.textContent = s.script || "";
+  pScript.style.display = "block";
+  pPage.textContent = (pIdx + 1) + " / " + doc.slides.length;
+}
+document.getElementById("btnPlay").addEventListener("click", () => {
+  stopListening();
+  commitInk();
+  fitPresent();
+  present.classList.add("show");
+  showPresent(0);
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+});
+document.getElementById("presentExit").addEventListener("click", () => {
+  present.classList.remove("show");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+});
+document.getElementById("navL").addEventListener("click", () => showPresent(pIdx - 1));
+document.getElementById("navR").addEventListener("click", () => showPresent(pIdx + 1));
+window.addEventListener("keydown", ev => {
+  if (!present.classList.contains("show")) return;
+  if (ev.key === "ArrowRight" || ev.key === " ") showPresent(pIdx + 1);
+  if (ev.key === "ArrowLeft") showPresent(pIdx - 1);
+  if (ev.key === "Escape") { present.classList.remove("show"); }
+});
+window.addEventListener("resize", () => { if (present.classList.contains("show")) fitPresent(); });
+
+/* ================= boot ================= */
+(function boot() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const d = JSON.parse(saved);
+      if (d.slides && d.slides.length) doc = d;
+    }
+  } catch (e) {}
+  scriptEl.value = slide().script;
+  loadInk(slide().ink, () => redraw());
+  renderThumbs();
+})();
+</script>
+</body>
+</html>
