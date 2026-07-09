@@ -262,7 +262,6 @@
 </div>
 
 <input type="file" id="photoInput" accept="image/*" style="display:none">
-<input type="file" id="openInput" accept=".json,application/json" style="display:none">
 
 <div class="modal" id="stampModal">
   <div class="sheet">
@@ -280,6 +279,27 @@
       <button class="barbtn cancelbtn" id="textCancel">やめる</button>
       <button class="barbtn okbtn" id="textOk">できた!</button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="saveModal">
+  <div class="sheet" style="width:420px;text-align:center">
+    <h2>なまえを つけて ほぞん</h2>
+    <p style="font-size:13px;color:#888;margin:0 0 8px">じぶんの なまえや くみを かいてね</p>
+    <input type="text" id="saveName" maxlength="24" placeholder="れい: 2ねん1くみ たろう">
+    <div id="saveChips"></div>
+    <div class="row" style="justify-content:center">
+      <button class="barbtn cancelbtn" id="saveCancel">やめる</button>
+      <button class="barbtn okbtn" id="saveDo">💾 ほぞんする</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="loadModal">
+  <div class="sheet" style="width:440px">
+    <h2>ほぞんした かみしばいを ひらく</h2>
+    <div id="slotList"></div>
+    <div class="row" style="justify-content:center"><button class="barbtn cancelbtn" id="loadCancel">やめる</button></div>
   </div>
 </div>
 
@@ -729,6 +749,10 @@ scriptEl.addEventListener("input", () => { slide().script = scriptEl.value; auto
 /* ================= voice input ================= */
 const btnMic = document.getElementById("btnMic");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+/* 音声入力はマイク権限が必要。Googleサイト埋め込み(iframe)は中のアプリにマイク許可を
+   渡さない(先生も変更不可)ため埋め込み内では必ず失敗する。→ 埋め込み時・非対応時は隠す。 */
+const EMBEDDED = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+if (EMBEDDED || !SR) { if (btnMic) btnMic.style.display = "none"; }
 let rec = null, listening = false, micBase = "";
 function micStopUI() {
   listening = false;
@@ -874,35 +898,122 @@ function autosave() {
     } catch (e) { /* quota — file save still works */ }
   }, 600);
 }
+/* ---- なまえつき保存(ダウンロード不使用) ----
+   Googleサイト埋め込み(サンドボックス)ではダウンロードがブロックされ保存できないため、
+   ブラウザの中(localStorage)に なまえを つけて ためる方式にする。 */
+const SLOTS_KEY = "kamishibai_slots_v1";
+const LASTNAME_KEY = "kamishibai_lastname";
+function getSlots() {
+  try { const a = JSON.parse(localStorage.getItem(SLOTS_KEY)); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function setSlots(a) { localStorage.setItem(SLOTS_KEY, JSON.stringify(a)); }
+function todayStr() { const d = new Date(); return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate(); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function toast(msg) {
+  const t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = "position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#2d3436;color:#fff;padding:13px 26px;border-radius:30px;font-size:18px;font-weight:bold;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:88%;text-align:center;opacity:0;transition:opacity .25s";
+  document.body.appendChild(t);
+  requestAnimationFrame(() => { t.style.opacity = "1"; });
+  setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.remove(), 300); }, 2000);
+}
+
+/* --- ほぞん モーダル --- */
+const saveModal = document.getElementById("saveModal");
+const saveNameInput = document.getElementById("saveName");
 document.getElementById("btnSave").addEventListener("click", () => {
   commitInk();
-  const blob = new Blob([JSON.stringify(doc)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "かみしばい.json";
-  a.click();
-  URL.revokeObjectURL(a.href);
+  saveNameInput.value = localStorage.getItem(LASTNAME_KEY) || "";
+  renderSaveChips();
+  saveModal.classList.add("show");
+  setTimeout(() => saveNameInput.focus(), 50);
 });
-const openInput = document.getElementById("openInput");
-document.getElementById("btnOpen").addEventListener("click", () => openInput.click());
-openInput.addEventListener("change", () => {
-  stopListening();
-  const f = openInput.files[0];
-  openInput.value = "";
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const d = JSON.parse(reader.result);
-      if (!d.slides || !d.slides.length) throw 0;
-      doc = d; cur = 0; selected = -1; undoStack = [];
-      scriptEl.value = slide().script;
-      loadInk(slide().ink, () => redraw());
-      renderThumbs(); autosave();
-    } catch (e) { alert("この ファイルは ひらけなかったよ"); }
-  };
-  reader.readAsText(f);
+document.getElementById("saveCancel").addEventListener("click", () => saveModal.classList.remove("show"));
+function renderSaveChips() {
+  const box = document.getElementById("saveChips");
+  const slots = getSlots();
+  if (!slots.length) { box.innerHTML = ""; return; }
+  box.innerHTML = '<div style="font-size:12px;color:#999;margin:10px 0 2px">まえに ほぞんした なまえ(タップで えらべる):</div>';
+  slots.forEach(s => {
+    const b = document.createElement("button");
+    b.textContent = s.name;
+    b.style.cssText = "margin:3px;padding:6px 12px;border-radius:20px;border:2px solid #f0d98c;background:#fffdf0;font-size:14px;cursor:pointer";
+    b.onclick = () => { saveNameInput.value = s.name; };
+    box.appendChild(b);
+  });
+}
+document.getElementById("saveDo").addEventListener("click", () => {
+  commitInk();
+  const name = (saveNameInput.value || "").trim() || ("かみしばい " + todayStr());
+  const slots = getSlots();
+  const rec = { name, date: todayStr(), data: doc };
+  const i = slots.findIndex(s => s.name === name);
+  if (i >= 0) slots[i] = rec; else slots.push(rec);
+  try {
+    setSlots(slots);
+    localStorage.setItem(LASTNAME_KEY, name);
+    saveModal.classList.remove("show");
+    toast("「" + name + "」で ほぞんできたよ!");
+  } catch (e) {
+    toast("ほぞんが いっぱいで できなかったよ。ふるいのを けしてね");
+  }
 });
+
+/* --- ひらく モーダル --- */
+const loadModal = document.getElementById("loadModal");
+document.getElementById("btnOpen").addEventListener("click", () => {
+  renderSlotList();
+  loadModal.classList.add("show");
+});
+document.getElementById("loadCancel").addEventListener("click", () => loadModal.classList.remove("show"));
+function applyDoc(d) {
+  doc = JSON.parse(JSON.stringify(d));
+  cur = 0; selected = -1; undoStack = [];
+  scriptEl.value = slide().script;
+  loadInk(slide().ink, () => redraw());
+  renderThumbs(); autosave();
+}
+function renderSlotList() {
+  const list = document.getElementById("slotList");
+  const slots = getSlots();
+  list.innerHTML = "";
+  if (!slots.length) {
+    list.innerHTML = '<p style="color:#999;padding:16px;text-align:center;line-height:1.7">まだ ほぞんした ものが ないよ。<br>「💾 ほぞん」で なまえを つけて ほぞんしてね。</p>';
+    return;
+  }
+  const warn = document.createElement("p");
+  warn.style.cssText = "font-size:13px;color:#e17055;text-align:center;margin:2px 0 8px;line-height:1.6";
+  warn.innerHTML = "ひらくと、いま つくって いる ものは きえるよ。<br>さきに 「💾 ほぞん」して おいてね。";
+  list.appendChild(warn);
+  slots.slice().reverse().forEach(s => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px;border:2px solid #eee;border-radius:14px;margin:6px 0";
+    const info = document.createElement("div");
+    info.style.cssText = "flex:1;text-align:left;min-width:0";
+    info.innerHTML = '<div style="font-size:17px;font-weight:bold;color:#5b4636;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(s.name) + '</div><div style="font-size:12px;color:#aaa">' + escapeHtml(s.date || "") + '</div>';
+    const openB = document.createElement("button");
+    openB.className = "barbtn okbtn";
+    openB.style.cssText = "white-space:nowrap";
+    openB.textContent = "📂 ひらく";
+    openB.onclick = () => {
+      stopListening();
+      applyDoc(s.data);
+      loadModal.classList.remove("show");
+      toast("「" + s.name + "」を ひらいたよ!");
+    };
+    const delB = document.createElement("button");
+    delB.className = "barbtn cancelbtn";
+    delB.textContent = "🗑";
+    delB.onclick = () => {
+      const all = getSlots();
+      const idx = all.findIndex(x => x.name === s.name);
+      if (idx >= 0) { all.splice(idx, 1); setSlots(all); renderSlotList(); }
+    };
+    row.appendChild(info); row.appendChild(openB); row.appendChild(delB);
+    list.appendChild(row);
+  });
+}
 
 /* ================= presentation ================= */
 const present = document.getElementById("present");
